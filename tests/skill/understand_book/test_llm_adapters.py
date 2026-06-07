@@ -147,6 +147,32 @@ print(json.dumps({
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("ERR_DEEPSEEK_API_KEY_MISSING", result.stderr + result.stdout)
 
+    def test_openrouter_adapter_requires_api_key_without_network_call(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            manifest_path = _write_batch_fixture(tmp_path)
+            env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.environ.get("PYTHONPATH", "")}
+
+            result = subprocess.run(
+                [
+                    "python3",
+                    str(_ADAPTER_SCRIPT),
+                    str(manifest_path),
+                    "--provider",
+                    "openrouter",
+                    "--model",
+                    "deepseek/deepseek-v4-flash",
+                ],
+                cwd=_REPO_ROOT,
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("ERR_OPENROUTER_API_KEY_MISSING", result.stderr + result.stdout)
+
     def test_adapter_rejects_unsafe_batch_ids(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

@@ -167,6 +167,46 @@ def run_deepseek(batch: dict[str, Any], model: str, timeout_seconds: int) -> dic
     if not api_key:
         raise AdapterError("ERR_DEEPSEEK_API_KEY_MISSING: set DEEPSEEK_API_KEY in the environment")
     base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+    return run_openai_compatible_chat(
+        batch=batch,
+        provider="deepseek",
+        model=model,
+        timeout_seconds=timeout_seconds,
+        api_key=api_key,
+        base_url=base_url,
+        extra_headers={},
+    )
+
+
+def run_openrouter(batch: dict[str, Any], model: str, timeout_seconds: int) -> dict[str, Any]:
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise AdapterError("ERR_OPENROUTER_API_KEY_MISSING: set OPENROUTER_API_KEY in the environment")
+    base_url = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+    return run_openai_compatible_chat(
+        batch=batch,
+        provider="openrouter",
+        model=model,
+        timeout_seconds=timeout_seconds,
+        api_key=api_key,
+        base_url=base_url,
+        extra_headers={
+            "HTTP-Referer": os.environ.get("OPENROUTER_HTTP_REFERER", "https://github.com/Lum1104/Understand-Anything"),
+            "X-Title": os.environ.get("OPENROUTER_X_TITLE", "Understand Anything Book Analysis"),
+        },
+    )
+
+
+def run_openai_compatible_chat(
+    *,
+    batch: dict[str, Any],
+    provider: str,
+    model: str,
+    timeout_seconds: int,
+    api_key: str,
+    base_url: str,
+    extra_headers: dict[str, str],
+) -> dict[str, Any]:
     url = base_url.rstrip("/") + "/chat/completions"
     body = {
         "model": model,
@@ -180,6 +220,7 @@ def run_deepseek(batch: dict[str, Any], model: str, timeout_seconds: int) -> dic
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
+            **{key: value for key, value in extra_headers.items() if value},
         },
         method="POST",
     )
@@ -188,16 +229,16 @@ def run_deepseek(batch: dict[str, Any], model: str, timeout_seconds: int) -> dic
             response_payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
-        raise AdapterError(f"ERR_DEEPSEEK_HTTP_FAILED: {exc.code} {detail}") from exc
+        raise AdapterError(f"ERR_{provider.upper()}_HTTP_FAILED: {exc.code} {detail}") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise AdapterError(f"ERR_DEEPSEEK_REQUEST_FAILED: {exc}") from exc
+        raise AdapterError(f"ERR_{provider.upper()}_REQUEST_FAILED: {exc}") from exc
 
     try:
         content = response_payload["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
-        raise AdapterError("ERR_DEEPSEEK_RESPONSE_INVALID: missing choices[0].message.content") from exc
+        raise AdapterError(f"ERR_{provider.upper()}_RESPONSE_INVALID: missing choices[0].message.content") from exc
     if not isinstance(content, str):
-        raise AdapterError("ERR_DEEPSEEK_RESPONSE_INVALID: content must be string")
+        raise AdapterError(f"ERR_{provider.upper()}_RESPONSE_INVALID: content must be string")
     return extract_json_object(content)
 
 
@@ -223,6 +264,8 @@ def run_adapter(
             analysis = run_local_command(batch, command)
         elif provider == "deepseek":
             analysis = run_deepseek(batch, model, timeout_seconds)
+        elif provider == "openrouter":
+            analysis = run_openrouter(batch, model, timeout_seconds)
         else:
             raise AdapterError(f"ERR_PROVIDER_UNSUPPORTED: {provider}")
 
@@ -267,7 +310,7 @@ def run_adapter(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run LLM analysis over understand-book batches")
     parser.add_argument("manifest", help="Path to analysis-batches-manifest.json")
-    parser.add_argument("--provider", choices=["local-command", "deepseek"], required=True)
+    parser.add_argument("--provider", choices=["local-command", "deepseek", "openrouter"], required=True)
     parser.add_argument("--model", default="deepseek-v4-flash", help="LLM model name")
     parser.add_argument("--command", default="", help="Command for local-command provider; reads batch JSON stdin, writes JSON stdout")
     parser.add_argument("--output-dir", default="", help="Output directory for *.result.json files")

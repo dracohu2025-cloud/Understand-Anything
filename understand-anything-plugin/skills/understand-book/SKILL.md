@@ -1,7 +1,7 @@
 ---
 name: understand-book
 description: Convert an EPUB book into a chapter-aware wiki scaffold, LLM-ready analysis batches, optional LLM analysis results, and root knowledge graph for the dashboard.
-argument-hint: [book.epub] [--language <lang>] [--output <dir>] [--chunk-size <chars>] [--batch-size <chunks>] [--llm-provider deepseek|local-command]
+argument-hint: [book.epub] [--language <lang>] [--output <dir>] [--chunk-size <chars>] [--batch-size <chunks>] [--llm-provider openrouter|deepseek|local-command]
 ---
 
 # /understand-book
@@ -63,7 +63,16 @@ Done.
 
 The deterministic pipeline stops after writing `analysis-batches/*.json`. To run LLM analysis, use the adapter runner.
 
-DeepSeek example:
+OpenRouter example using DeepSeek:
+
+```bash
+OPENROUTER_API_KEY="$OPENROUTER_API_KEY" python3 <SKILL_DIR>/llm-adapters/run-analysis-batches.py \
+  <OUTPUT_DIR>/.understand-anything/intermediate/analysis-batches-manifest.json \
+  --provider openrouter \
+  --model deepseek/deepseek-v4-flash
+```
+
+DeepSeek direct example:
 
 ```bash
 DEEPSEEK_API_KEY="$DEEPSEEK_API_KEY" python3 <SKILL_DIR>/llm-adapters/run-analysis-batches.py \
@@ -85,7 +94,7 @@ python3 <SKILL_DIR>/llm-adapters/run-analysis-batches.py \
 Adapter contract:
 
 ```text
-input:  analysis-batch-XXX.json on stdin for local-command, or DeepSeek chat completion payload
+input:  analysis-batch-XXX.json on stdin for local-command, or OpenAI-compatible chat completion payload
 output: <OUTPUT_DIR>/.understand-anything/intermediate/analysis-results/analysis-batch-XXX.result.json
         <OUTPUT_DIR>/.understand-anything/intermediate/analysis-results-manifest.json
 ```
